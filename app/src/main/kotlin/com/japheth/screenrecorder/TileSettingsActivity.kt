@@ -17,7 +17,7 @@ import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.Switch
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.content.ContextCompat
 
@@ -27,20 +27,15 @@ import androidx.core.content.ContextCompat
  */
 class TileSettingsActivity : Activity() {
 
-    private var recordSwitch: Switch? = null
+    private var toggleContainer: FrameLayout? = null
+    private var toggleThumb: View? = null
     private var statusLabel: TextView? = null
     private val audioChecks = mutableMapOf<AudioMode, ImageView>()
     private val resolutionChecks = mutableMapOf<ResolutionPreset, ImageView>()
     private val fpsChecks = mutableMapOf<Int, ImageView>()
 
     private val stateListener: (Boolean) -> Unit = { recording ->
-        runOnUiThread {
-            recordSwitch?.isChecked = recording
-            statusLabel?.text = if (recording) "Recording" else "Off"
-            statusLabel?.setTextColor(
-                if (recording) Color.parseColor("#FFF5F5F7") else Color.parseColor("#FF8E8E93")
-            )
-        }
+        runOnUiThread { updateToggleUi(recording) }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -51,12 +46,13 @@ class TileSettingsActivity : Activity() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
                 attributes = attributes.apply {
-                    blurBehindRadius = 60
+                    blurBehindRadius = 80
                 }
             }
         }
 
         setContentView(buildUi())
+        updateToggleUi(RecorderState.isRecording)
         refreshSelections()
         RecorderState.addListener(stateListener)
     }
@@ -83,24 +79,38 @@ class TileSettingsActivity : Activity() {
     }
 
     private fun buildUi(): View {
+        val isLandscape = resources.displayMetrics.widthPixels > resources.displayMetrics.heightPixels
+
         val root = FrameLayout(this).apply {
-            setBackgroundColor(Color.parseColor("#990A0A0C"))
+            setBackgroundColor(Color.parseColor("#C70A0A0D"))
             setOnClickListener { finishSmooth() }
+        }
+
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            isVerticalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
         }
 
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(20), dp(80), dp(20), dp(48))
+            gravity = Gravity.CENTER
+            setPadding(
+                dp(20),
+                if (isLandscape) dp(24) else dp(64),
+                dp(20),
+                if (isLandscape) dp(24) else dp(44)
+            )
+            setOnClickListener { finishSmooth() }
         }
 
         val title = TextView(this).apply {
             text = getString(R.string.tile_label)
             setTextColor(Color.parseColor("#FFF5F5F7"))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 34f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, if (isLandscape) 26f else 34f)
             typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
             gravity = Gravity.CENTER
-            setPadding(0, dp(32), 0, dp(56))
+            setPadding(0, if (isLandscape) dp(4) else dp(12), 0, if (isLandscape) dp(18) else dp(44))
         }
         column.addView(
             title,
@@ -110,20 +120,21 @@ class TileSettingsActivity : Activity() {
             )
         )
 
+        val maxCardWidth = minOf(resources.displayMetrics.widthPixels - dp(40), dp(420))
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dp(28).toFloat()
-                setColor(Color.parseColor("#EB232325"))
-                setStroke(dp(1), Color.parseColor("#1FFFFFFF"))
+                setColor(Color.parseColor("#F5222224"))
+                setStroke(dp(1), Color.parseColor("#24FFFFFF"))
             }
-            setPadding(dp(22), dp(8), dp(22), dp(6))
+            setPadding(dp(22), dp(6), dp(22), dp(4))
             isClickable = true
             isFocusable = true
         }
 
-        // Top On/Off toggle row (matches Torch screenshot)
+        // Top On/Off toggle row (matches One UI Torch screenshot)
         card.addView(buildToggleRow())
         card.addView(buildDivider())
 
@@ -146,7 +157,12 @@ class TileSettingsActivity : Activity() {
 
         // Resolution section
         card.addView(buildSectionHeader("Resolution"))
-        for (preset in listOf(ResolutionPreset.NATIVE, ResolutionPreset.P1080, ResolutionPreset.P720, ResolutionPreset.P480)) {
+        for (preset in listOf(
+            ResolutionPreset.NATIVE,
+            ResolutionPreset.P1080,
+            ResolutionPreset.P720,
+            ResolutionPreset.P480
+        )) {
             card.addView(buildOptionRow(preset.label, onClick = {
                 RecorderSettings.setResolution(this, preset)
                 refreshSelections()
@@ -170,7 +186,7 @@ class TileSettingsActivity : Activity() {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
             typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
             gravity = Gravity.CENTER
-            setPadding(0, dp(22), 0, dp(18))
+            setPadding(0, dp(20), 0, dp(16))
             setOnClickListener { finishSmooth() }
         }
         card.addView(
@@ -181,18 +197,25 @@ class TileSettingsActivity : Activity() {
             )
         )
 
-        val cardParams = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
+        column.addView(
+            card,
+            LinearLayout.LayoutParams(maxCardWidth, ViewGroup.LayoutParams.WRAP_CONTENT)
         )
-        column.addView(card, cardParams)
 
-        val colParams = FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            Gravity.CENTER
+        scroll.addView(
+            column,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
         )
-        root.addView(column, colParams)
+        root.addView(
+            scroll,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
         return root
     }
 
@@ -200,58 +223,81 @@ class TileSettingsActivity : Activity() {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(18), 0, dp(18))
+            setPadding(0, dp(16), 0, dp(16))
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { onToggleClicked() }
         }
 
         val label = TextView(this).apply {
-            val rec = RecorderState.isRecording
-            text = if (rec) "Recording" else "Off"
-            setTextColor(
-                if (rec) Color.parseColor("#FFF5F5F7") else Color.parseColor("#FF8E8E93")
-            )
+            text = "Off"
+            setTextColor(Color.parseColor("#FF8E8E93"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
             typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
         }
         statusLabel = label
 
-        val toggle = Switch(this).apply {
-            isChecked = RecorderState.isRecording
-            setOnClickListener {
-                val wantRecord = isChecked
-                if (wantRecord && !RecorderState.isRecording) {
-                    val intent = Intent(this@TileSettingsActivity, CapturePermissionActivity::class.java).apply {
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
-                    }
-                    startActivity(intent)
-                    finishSmooth()
-                } else if (!wantRecord && RecorderState.isRecording) {
-                    ScreenRecordService.stop(this@TileSettingsActivity)
-                }
+        // Clean custom One UI 7 pill switch (no legacy OFF/ON text)
+        val track = FrameLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(46), dp(26))
+        }
+        val thumb = View(this).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.WHITE)
+            }
+            layoutParams = FrameLayout.LayoutParams(dp(20), dp(20), Gravity.START or Gravity.CENTER_VERTICAL).apply {
+                marginStart = dp(3)
+                marginEnd = dp(3)
             }
         }
-        recordSwitch = toggle
+        track.addView(thumb)
+        toggleContainer = track
+        toggleThumb = thumb
 
         row.addView(
             label,
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         )
-        row.addView(
-            toggle,
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-        )
+        row.addView(track)
         return row
+    }
+
+    private fun onToggleClicked() {
+        if (RecorderState.isRecording) {
+            ScreenRecordService.stop(this)
+            updateToggleUi(false)
+        } else {
+            val intent = Intent(this, CapturePermissionActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+            }
+            startActivity(intent)
+            finishSmooth()
+        }
+    }
+
+    private fun updateToggleUi(recording: Boolean) {
+        statusLabel?.text = if (recording) "Recording" else "Off"
+        statusLabel?.setTextColor(
+            if (recording) Color.parseColor("#FFF5F5F7") else Color.parseColor("#FF8E8E93")
+        )
+        toggleContainer?.background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(13).toFloat()
+            setColor(if (recording) Color.parseColor("#FF3E91FF") else Color.parseColor("#FF636366"))
+        }
+        val lp = toggleThumb?.layoutParams as? FrameLayout.LayoutParams ?: return
+        lp.gravity = (if (recording) Gravity.END else Gravity.START) or Gravity.CENTER_VERTICAL
+        toggleThumb?.layoutParams = lp
     }
 
     private fun buildSectionHeader(text: String): View {
         return TextView(this).apply {
             this.text = text
             setTextColor(Color.parseColor("#FF9A9AA0"))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
             typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-            setPadding(0, dp(12), 0, dp(4))
+            setPadding(0, dp(11), 0, dp(2))
         }
     }
 
@@ -263,7 +309,7 @@ class TileSettingsActivity : Activity() {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(12), 0, dp(12))
+            setPadding(0, dp(11), 0, dp(11))
             isClickable = true
             isFocusable = true
             setOnClickListener { onClick() }
@@ -272,7 +318,7 @@ class TileSettingsActivity : Activity() {
         val tv = TextView(this).apply {
             text = label
             setTextColor(Color.parseColor("#FFF2F2F7"))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16.5f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
             typeface = Typeface.create("sans-serif", Typeface.NORMAL)
         }
 
@@ -298,7 +344,7 @@ class TileSettingsActivity : Activity() {
                 dp(1)
             ).apply {
                 topMargin = dp(4)
-                bottomMargin = dp(4)
+                bottomMargin = dp(2)
             }
         }
     }
@@ -338,4 +384,3 @@ class TileSettingsActivity : Activity() {
         private const val REQUEST_RECORD_AUDIO = 5001
     }
 }
-
