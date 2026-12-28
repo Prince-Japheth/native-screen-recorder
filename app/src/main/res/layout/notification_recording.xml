@@ -4,17 +4,10 @@
     android:layout_height="wrap_content"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:paddingStart="4dp"
-    android:paddingTop="6dp"
-    android:paddingEnd="4dp"
-    android:paddingBottom="6dp">
-
-    <ImageView
-        android:layout_width="10dp"
-        android:layout_height="10dp"
-        android:layout_marginEnd="10dp"
-        android:contentDescription="Recording"
-        android:src="@drawable/bg_recording_dot" />
+    android:paddingStart="2dp"
+    android:paddingTop="4dp"
+    android:paddingEnd="2dp"
+    android:paddingBottom="4dp">
 
     <LinearLayout
         android:layout_width="0dp"
@@ -27,34 +20,35 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
             android:maxLines="1"
             android:text="@string/notif_title"
             android:textAppearance="@style/TextAppearance.Compat.Notification.Title"
-            android:textSize="15sp"
-            android:textStyle="bold" />
+            android:textSize="14.5sp" />
 
         <Chronometer
             android:id="@+id/notif_timer"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="1dp"
+            android:fontFamily="sans-serif"
             android:textAppearance="@style/TextAppearance.Compat.Notification.Info"
-            android:textSize="13sp" />
+            android:textSize="12.5sp" />
     </LinearLayout>
 
     <TextView
         android:id="@+id/notif_stop_btn"
         android:layout_width="wrap_content"
-        android:layout_height="34dp"
+        android:layout_height="32dp"
         android:layout_marginStart="12dp"
         android:background="@drawable/bg_notif_stop_pill"
+        android:fontFamily="sans-serif-medium"
         android:gravity="center"
-        android:paddingStart="18dp"
-        android:paddingEnd="18dp"
+        android:minWidth="64dp"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
         android:text="@string/notif_action_stop"
-        android:textColor="#FFFFFFFF"
-        android:textSize="13sp"
-        android:textStyle="bold" />
+        android:textColor="#FFF5F5F7"
+        android:textSize="13sp" />
 
 </LinearLayout>
-
