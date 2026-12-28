@@ -4,15 +4,21 @@
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <!-- Iconsax "record-circle" / stop linear icon geometry -->
-    <path
-        android:fillColor="@android:color/transparent"
-        android:pathData="M12,22C17.52,22 22,17.52 22,12C22,6.48 17.52,2 12,2C6.48,2 2,6.48 2,12C2,17.52 6.48,22 12,22Z"
-        android:strokeColor="#FFFFFFFF"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:strokeWidth="1.65" />
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M9.6,8.5H14.4C15.01,8.5 15.5,8.99 15.5,9.6V14.4C15.5,15.01 15.01,15.5 14.4,15.5H9.6C8.99,15.5 8.5,15.01 8.5,14.4V9.6C8.5,8.99 8.99,8.5 9.6,8.5Z" />
+    <!-- Iconsax "record-circle" stop scaled to 76% for balanced One UI QS tile padding -->
+    <group
+        android:pivotX="12"
+        android:pivotY="12"
+        android:scaleX="0.76"
+        android:scaleY="0.76">
+        <path
+            android:fillColor="@android:color/transparent"
+            android:pathData="M12,22C17.52,22 22,17.52 22,12C22,6.48 17.52,2 12,2C6.48,2 2,6.48 2,12C2,17.52 6.48,22 12,22Z"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeWidth="1.95" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M9.6,8.5H14.4C15.01,8.5 15.5,8.99 15.5,9.6V14.4C15.5,15.01 15.01,15.5 14.4,15.5H9.6C8.99,15.5 8.5,15.01 8.5,14.4V9.6C8.5,8.99 8.99,8.5 9.6,8.5Z" />
+    </group>
 </vector>
