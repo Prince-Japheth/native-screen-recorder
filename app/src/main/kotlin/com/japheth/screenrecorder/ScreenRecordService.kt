@@ -133,7 +133,8 @@ class ScreenRecordService : Service() {
         }
 
         val notification: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_tile_record)
+            .setSmallIcon(R.drawable.ic_notif_record)
+            .setColor(0xFFFF453A.toInt())
             .setOngoing(true)
             .setSilent(true)
             .setOnlyAlertOnce(true)
