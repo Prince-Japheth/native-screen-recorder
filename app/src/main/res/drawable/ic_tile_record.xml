@@ -4,12 +4,22 @@
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <!-- Clean minimal monochrome QS tile icon: rounded frame with record dot -->
+    <!-- Clean One UI 7-style monochrome video camera outline -->
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2zM12,20c-4.41,0 -8,-3.59 -8,-8s3.59,-8 8,-8 8,3.59 8,8 -3.59,8 -8,8z" />
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.8"
+        android:pathData="M4.5,7.2C4.5,6.095 5.395,5.2 6.5,5.2H13.5C14.605,5.2 15.5,6.095 15.5,7.2V16.8C15.5,17.905 14.605,18.8 13.5,18.8H6.5C5.395,18.8 4.5,17.905 4.5,16.8Z" />
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M12,8m-4,0a4,4 0,1 1,8 0a4,4 0,1 1,-8 0" />
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.8"
+        android:pathData="M15.5,10.2L19.2,7.9C19.66,7.61 20.25,7.94 20.25,8.48V15.52C20.25,16.06 19.66,16.39 19.2,16.1L15.5,13.8" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M10,10.2a1.8,1.8 0,1 0,0 3.6a1.8,1.8 0,1 0,0 -3.6z" />
 </vector>
-
