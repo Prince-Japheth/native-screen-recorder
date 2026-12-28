@@ -26,8 +26,8 @@ import android.widget.Toast
 import java.util.concurrent.Executors
 
 /**
- * Floating post-recording preview + action pill matching the native Samsung One UI
- * screenshot toolbar (thumbnail card bottom-left + Open/Share/Delete pill bar).
+ * Floating post-recording preview + action pill modeled after Samsung One UI 7's
+ * screenshot toolbar (wrap-content full-aspect thumbnail + Iconsax Open/Share/Delete pill).
  * Only shown AFTER recording stops; zero UI while recording.
  */
 class RecordingPreviewActivity : Activity() {
@@ -81,25 +81,28 @@ class RecordingPreviewActivity : Activity() {
         val overlayColumn = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.BOTTOM
-            setPadding(dp(16), dp(16), dp(16), dp(28))
+            setPadding(dp(16), dp(16), dp(16), dp(26))
         }
 
-        // Rounded video thumbnail preview card (matches screenshot bottom-left preview)
+        // Wrap-content rounded thumbnail preview preserving full video aspect ratio
         val thumbCard = FrameLayout(this).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(92), dp(148)).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                dp(88),
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
                 marginStart = dp(6)
                 bottomMargin = dp(12)
             }
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(16).toFloat()
+                cornerRadius = dp(14).toFloat()
                 setColor(Color.parseColor("#FF1C1C1E"))
-                setStroke(dp(1), Color.parseColor("#33FFFFFF"))
+                setStroke(dp(1), Color.parseColor("#2EFFFFFF"))
             }
             elevation = dp(10).toFloat()
             outlineProvider = object : ViewOutlineProvider() {
                 override fun getOutline(view: View, outline: Outline) {
-                    outline.setRoundRect(0, 0, view.width, view.height, dp(16).toFloat())
+                    outline.setRoundRect(0, 0, view.width, view.height, dp(14).toFloat())
                 }
             }
             clipToOutline = true
@@ -107,38 +110,41 @@ class RecordingPreviewActivity : Activity() {
         }
 
         val thumbImage = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.CENTER_CROP
+            adjustViewBounds = true
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            maxHeight = dp(220)
+            minimumHeight = dp(64)
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
+                ViewGroup.LayoutParams.WRAP_CONTENT
             )
         }
         thumbCard.addView(thumbImage)
 
         val playBadge = ImageView(this).apply {
             setImageResource(R.drawable.ic_action_edit)
-            alpha = 0.9f
-            layoutParams = FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER)
+            alpha = 0.88f
+            layoutParams = FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER)
         }
         thumbCard.addView(playBadge)
 
         overlayColumn.addView(thumbCard)
 
-        // Floating pill toolbar (matches One UI screenshot bottom action bar)
+        // One UI 7-proportioned floating pill toolbar with Iconsax linear icons
         val pill = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(32).toFloat()
-                setColor(Color.parseColor("#EB1E2228"))
-                setStroke(dp(1), Color.parseColor("#24FFFFFF"))
+                cornerRadius = dp(27).toFloat()
+                setColor(Color.parseColor("#DE1A1E24"))
+                setStroke(dp(1), Color.parseColor("#1FFFFFFF"))
             }
             elevation = dp(12).toFloat()
-            setPadding(dp(8), dp(6), dp(8), dp(6))
+            setPadding(dp(10), dp(4), dp(10), dp(4))
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(58)
+                dp(54)
             )
             isClickable = true
             isFocusable = true
@@ -174,7 +180,7 @@ class RecordingPreviewActivity : Activity() {
             val icon = ImageView(this@RecordingPreviewActivity).apply {
                 setImageResource(iconRes)
                 setColorFilter(Color.parseColor("#FFF5F5F7"))
-                layoutParams = FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER)
+                layoutParams = FrameLayout.LayoutParams(dp(23), dp(23), Gravity.CENTER)
             }
             addView(icon)
         }
@@ -184,7 +190,7 @@ class RecordingPreviewActivity : Activity() {
         thumbExecutor.execute {
             val bitmap: Bitmap? = try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    contentResolver.loadThumbnail(uri, Size(360, 640), null)
+                    contentResolver.loadThumbnail(uri, Size(360, 800), null)
                 } else {
                     val retriever = MediaMetadataRetriever()
                     try {
@@ -289,4 +295,3 @@ class RecordingPreviewActivity : Activity() {
         private const val AUTO_DISMISS_MS = 5500L
     }
 }
-
