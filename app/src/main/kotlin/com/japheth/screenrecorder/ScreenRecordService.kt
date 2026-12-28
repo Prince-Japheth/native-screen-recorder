@@ -92,7 +92,7 @@ class ScreenRecordService : Service() {
         val channel = NotificationChannel(
             CHANNEL_ID,
             getString(R.string.notif_channel_name),
-            NotificationManager.IMPORTANCE_LOW
+            NotificationManager.IMPORTANCE_DEFAULT
         ).apply {
             setShowBadge(false)
             enableLights(false)
@@ -117,9 +117,11 @@ class ScreenRecordService : Service() {
             .setContentText(getString(R.string.notif_text))
             .setOngoing(true)
             .setSilent(true)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setUsesChronometer(true)
+            .setWhen(System.currentTimeMillis())
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
-            .addAction(0, getString(R.string.notif_action_stop), stopPendingIntent)
+            .addAction(R.drawable.ic_tile_stop, getString(R.string.notif_action_stop), stopPendingIntent)
             .build()
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -323,13 +325,28 @@ class ScreenRecordService : Service() {
             outputPfd = null
         }
 
-        outputUri?.let {
-            finalizeVideoEntry(it, delete = shouldDelete)
+        outputUri?.let { uri ->
+            finalizeVideoEntry(uri, delete = shouldDelete)
+            if (!shouldDelete) {
+                launchPostRecordingPreview(uri)
+            }
             outputUri = null
         }
 
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
+    }
+
+    private fun launchPostRecordingPreview(uri: Uri) {
+        runCatching {
+            val previewIntent = Intent(this, RecordingPreviewActivity::class.java).apply {
+                putExtra(RecordingPreviewActivity.EXTRA_VIDEO_URI, uri)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+            }
+            startActivity(previewIntent)
+        }.onFailure { t ->
+            Log.w(TAG, "Unable to open post-recording preview: ${t.message}")
+        }
     }
 
     private fun requestTileRefresh() {
