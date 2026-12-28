@@ -18,3 +18,4 @@ adb shell cmd statusbar add-tile com.japheth.screenrecorder/.ScreenRecordTileSer
 ## Auto-Sync Watcher
 
 `scripts/auto_git_sync.py` watches the repo and automatically commits and pushes each file change individually (with secret scanning) to `origin/main`.
+
