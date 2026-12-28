@@ -26,26 +26,28 @@ class ScreenRecordTileService : TileService() {
 
     override fun onClick() {
         super.onClick()
-        if (RecorderState.isRecording) {
-            ScreenRecordService.stop(this)
+        val target = if (RecorderState.isRecording) {
             refreshTile(forceRecording = false)
-            return
+            Intent(this, StopAndPreviewActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+            }
+        } else {
+            Intent(this, CapturePermissionActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+            }
         }
 
-        val intent = Intent(this, CapturePermissionActivity::class.java).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
-        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             val pi = PendingIntent.getActivity(
                 this,
-                0,
-                intent,
+                if (RecorderState.isRecording) 1 else 0,
+                target,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
             startActivityAndCollapse(pi)
         } else {
             @Suppress("DEPRECATION")
-            startActivityAndCollapse(intent)
+            startActivityAndCollapse(target)
         }
     }
 
@@ -66,4 +68,3 @@ class ScreenRecordTileService : TileService() {
         tile.updateTile()
     }
 }
-
