@@ -79,3 +79,4 @@ class StopAndPreviewActivity : Activity() {
         overridePendingTransition(0, 0)
     }
 }
+
