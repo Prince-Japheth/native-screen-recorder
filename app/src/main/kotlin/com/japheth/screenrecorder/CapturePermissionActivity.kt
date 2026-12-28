@@ -60,3 +60,4 @@ class CapturePermissionActivity : Activity() {
         private const val REQUEST_MEDIA_PROJECTION = 4001
     }
 }
+
