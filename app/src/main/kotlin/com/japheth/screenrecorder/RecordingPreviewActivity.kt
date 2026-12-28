@@ -1,0 +1,291 @@
+package com.japheth.screenrecorder
+
+import android.app.Activity
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.Outline
+import android.graphics.drawable.GradientDrawable
+import android.media.MediaMetadataRetriever
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.util.Size
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.view.ViewOutlineProvider
+import android.view.WindowManager
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.Toast
+import java.util.concurrent.Executors
+
+/**
+ * Floating post-recording preview + action pill matching the native Samsung One UI
+ * screenshot toolbar (thumbnail card bottom-left + Open/Share/Delete pill bar).
+ * Only shown AFTER recording stops; zero UI while recording.
+ */
+class RecordingPreviewActivity : Activity() {
+
+    private val handler = Handler(Looper.getMainLooper())
+    private val autoDismissRunnable = Runnable { dismissSmooth() }
+    private val thumbExecutor = Executors.newSingleThreadExecutor()
+    private var videoUri: Uri? = null
+    private var isDismissing = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        videoUri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            intent.getParcelableExtra(EXTRA_VIDEO_URI, Uri::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            intent.getParcelableExtra(EXTRA_VIDEO_URI)
+        }
+
+        if (videoUri == null) {
+            finish()
+            return
+        }
+
+        window.apply {
+            addFlags(
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+            )
+            setDimAmount(0f)
+        }
+
+        setContentView(buildUi())
+        animateIn()
+        scheduleAutoDismiss()
+    }
+
+    override fun onDestroy() {
+        handler.removeCallbacks(autoDismissRunnable)
+        thumbExecutor.shutdownNow()
+        super.onDestroy()
+    }
+
+    private fun buildUi(): View {
+        val root = FrameLayout(this).apply {
+            setBackgroundColor(Color.TRANSPARENT)
+            setOnClickListener { dismissSmooth() }
+        }
+
+        val overlayColumn = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.BOTTOM
+            setPadding(dp(16), dp(16), dp(16), dp(28))
+        }
+
+        // Rounded video thumbnail preview card (matches screenshot bottom-left preview)
+        val thumbCard = FrameLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(92), dp(148)).apply {
+                marginStart = dp(6)
+                bottomMargin = dp(12)
+            }
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(16).toFloat()
+                setColor(Color.parseColor("#FF1C1C1E"))
+                setStroke(dp(1), Color.parseColor("#33FFFFFF"))
+            }
+            elevation = dp(10).toFloat()
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) {
+                    outline.setRoundRect(0, 0, view.width, view.height, dp(16).toFloat())
+                }
+            }
+            clipToOutline = true
+            setOnClickListener { openVideo() }
+        }
+
+        val thumbImage = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        }
+        thumbCard.addView(thumbImage)
+
+        val playBadge = ImageView(this).apply {
+            setImageResource(R.drawable.ic_action_edit)
+            alpha = 0.9f
+            layoutParams = FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER)
+        }
+        thumbCard.addView(playBadge)
+
+        overlayColumn.addView(thumbCard)
+
+        // Floating pill toolbar (matches One UI screenshot bottom action bar)
+        val pill = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(32).toFloat()
+                setColor(Color.parseColor("#EB1E2228"))
+                setStroke(dp(1), Color.parseColor("#24FFFFFF"))
+            }
+            elevation = dp(12).toFloat()
+            setPadding(dp(8), dp(6), dp(8), dp(6))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(58)
+            )
+            isClickable = true
+            isFocusable = true
+        }
+
+        pill.addView(buildActionButton(R.drawable.ic_action_edit, "Open") { openVideo() })
+        pill.addView(buildActionButton(R.drawable.ic_action_share, "Share") { shareVideo() })
+        pill.addView(buildActionButton(R.drawable.ic_action_delete, "Delete") { deleteVideo() })
+
+        overlayColumn.addView(pill)
+
+        root.addView(
+            overlayColumn,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM
+            )
+        )
+
+        videoUri?.let { loadThumbnailAsync(it, thumbImage) }
+        return root
+    }
+
+    private fun buildActionButton(iconRes: Int, description: String, onClick: () -> Unit): View {
+        return FrameLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
+            contentDescription = description
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { onClick() }
+
+            val icon = ImageView(this@RecordingPreviewActivity).apply {
+                setImageResource(iconRes)
+                setColorFilter(Color.parseColor("#FFF5F5F7"))
+                layoutParams = FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER)
+            }
+            addView(icon)
+        }
+    }
+
+    private fun loadThumbnailAsync(uri: Uri, target: ImageView) {
+        thumbExecutor.execute {
+            val bitmap: Bitmap? = try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    contentResolver.loadThumbnail(uri, Size(360, 640), null)
+                } else {
+                    val retriever = MediaMetadataRetriever()
+                    try {
+                        retriever.setDataSource(this, uri)
+                        retriever.getFrameAtTime(0)
+                    } finally {
+                        retriever.release()
+                    }
+                }
+            } catch (_: Throwable) {
+                null
+            }
+            if (bitmap != null && !isFinishing) {
+                runOnUiThread { target.setImageBitmap(bitmap) }
+            }
+        }
+    }
+
+    private fun openVideo() {
+        val uri = videoUri ?: return
+        runCatching {
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "video/mp4")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(intent)
+        }
+        dismissSmooth()
+    }
+
+    private fun shareVideo() {
+        val uri = videoUri ?: return
+        runCatching {
+            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                type = "video/mp4"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(Intent.createChooser(shareIntent, "Share recording"))
+        }
+        dismissSmooth()
+    }
+
+    private fun deleteVideo() {
+        val uri = videoUri ?: return
+        val deleted = runCatching { contentResolver.delete(uri, null, null) }.getOrDefault(0)
+        if (deleted > 0) {
+            Toast.makeText(this, "Recording deleted", Toast.LENGTH_SHORT).show()
+        }
+        dismissSmooth()
+    }
+
+    private fun animateIn() {
+        val content = findViewById<ViewGroup>(android.R.id.content).getChildAt(0) ?: return
+        content.alpha = 0f
+        content.translationY = dp(48).toFloat()
+        content.animate()
+            .alpha(1f)
+            .translationY(0f)
+            .setDuration(220L)
+            .start()
+    }
+
+    private fun scheduleAutoDismiss() {
+        handler.removeCallbacks(autoDismissRunnable)
+        handler.postDelayed(autoDismissRunnable, AUTO_DISMISS_MS)
+    }
+
+    private fun dismissSmooth() {
+        if (isDismissing || isFinishing) return
+        isDismissing = true
+        handler.removeCallbacks(autoDismissRunnable)
+        val content = findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
+        if (content != null) {
+            content.animate()
+                .alpha(0f)
+                .translationY(dp(36).toFloat())
+                .setDuration(180L)
+                .withEndAction { finishNoAnim() }
+                .start()
+        } else {
+            finishNoAnim()
+        }
+    }
+
+    private fun finishNoAnim() {
+        finish()
+        @Suppress("DEPRECATION")
+        overridePendingTransition(0, 0)
+    }
+
+    private fun dp(value: Int): Int {
+        return TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_DIP,
+            value.toFloat(),
+            resources.displayMetrics
+        ).toInt()
+    }
+
+    companion object {
+        const val EXTRA_VIDEO_URI = "video_uri"
+        private const val AUTO_DISMISS_MS = 5500L
+    }
+}
