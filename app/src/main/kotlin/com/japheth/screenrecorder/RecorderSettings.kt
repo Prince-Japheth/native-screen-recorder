@@ -57,3 +57,4 @@ object RecorderSettings {
         prefs(context).edit().putInt(KEY_BITRATE_MBPS, mbps.coerceIn(4, 20)).apply()
     }
 }
+
