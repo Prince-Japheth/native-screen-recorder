@@ -66,3 +66,4 @@ class ScreenRecordTileService : TileService() {
         tile.updateTile()
     }
 }
+
