@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "NativeScreenRecorder"
 include(":app")
+
