@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Screen record</string>
+    <string name="tile_label">Screen record</string>
+    <string name="tile_subtitle_idle">Off</string>
+    <string name="tile_subtitle_recording">Recording</string>
+    <string name="notif_channel_name">Screen recording</string>
+    <string name="notif_title">Recording screen</string>
+    <string name="notif_text">Tap tile or Stop to save</string>
+    <string name="notif_action_stop">Stop</string>
+    <string name="settings_done">Done</string>
+</resources>
