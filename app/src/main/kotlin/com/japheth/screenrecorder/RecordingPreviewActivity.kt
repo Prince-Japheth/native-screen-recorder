@@ -122,9 +122,9 @@ class RecordingPreviewActivity : Activity() {
         thumbCard.addView(thumbImage)
 
         val playBadge = ImageView(this).apply {
-            setImageResource(R.drawable.ic_action_edit)
-            alpha = 0.88f
-            layoutParams = FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER)
+            setImageResource(R.drawable.ic_play)
+            alpha = 0.92f
+            layoutParams = FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER)
         }
         thumbCard.addView(playBadge)
 
@@ -150,7 +150,7 @@ class RecordingPreviewActivity : Activity() {
             isFocusable = true
         }
 
-        pill.addView(buildActionButton(R.drawable.ic_action_edit, "Open") { openVideo() })
+        pill.addView(buildActionButton(R.drawable.ic_play, "Open") { openVideo() })
         pill.addView(buildActionButton(R.drawable.ic_action_share, "Share") { shareVideo() })
         pill.addView(buildActionButton(R.drawable.ic_action_delete, "Delete") { deleteVideo() })
 
