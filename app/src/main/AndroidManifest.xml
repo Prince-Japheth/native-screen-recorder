@@ -69,6 +69,16 @@
             android:taskAffinity=""
             android:theme="@style/Theme.Invisible" />
 
+        <!-- BAL-exempt trampoline so stopping from tile or notification always opens the preview bar -->
+        <activity
+            android:name=".StopAndPreviewActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Invisible" />
+
     </application>
 </manifest>
 
