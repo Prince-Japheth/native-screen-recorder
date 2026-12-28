@@ -59,6 +59,16 @@
             </intent-filter>
         </activity>
 
+        <!-- Post-recording One UI screenshot-style floating preview bar (only shown AFTER stopping) -->
+        <activity
+            android:name=".RecordingPreviewActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Invisible" />
+
     </application>
 </manifest>
 
