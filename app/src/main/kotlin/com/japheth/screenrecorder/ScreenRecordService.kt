@@ -145,12 +145,16 @@ class ScreenRecordService : Service() {
             .setCustomBigContentView(compactView)
             .build()
 
+        val wantMic = RecorderSettings.getAudioMode(this) == AudioMode.MIC &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(
-                NOTIFICATION_ID,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
-            )
+            var fgsType = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+            if (wantMic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                fgsType = fgsType or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+            }
+            startForeground(NOTIFICATION_ID, notification, fgsType)
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }
@@ -211,6 +215,7 @@ class ScreenRecordService : Service() {
                 setVideoEncodingBitRate(bitrate)
                 if (wantMic) {
                     setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+                    setAudioChannels(1)
                     setAudioSamplingRate(44100)
                     setAudioEncodingBitRate(96_000)
                 }
