@@ -367,7 +367,7 @@ class ScreenRecordService : Service() {
 
     companion object {
         private const val TAG = "ScreenRecordService"
-        private const val CHANNEL_ID = "screen_record_channel"
+        private const val CHANNEL_ID = "screen_record_channel_v2"
         private const val NOTIFICATION_ID = 1001
 
         const val ACTION_START = "com.japheth.screenrecorder.ACTION_START"
