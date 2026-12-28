@@ -22,14 +22,16 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.os.Handler
+import android.os.HandlerThread
 import android.os.IBinder
-import android.os.Looper
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
 import android.provider.MediaStore
 import android.service.quicksettings.TileService
 import android.util.DisplayMetrics
 import android.util.Log
 import android.view.WindowManager
+import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import java.text.SimpleDateFormat
@@ -38,17 +40,28 @@ import java.util.Locale
 
 class ScreenRecordService : Service() {
 
+    private var workerThread: HandlerThread? = null
+    private var workerHandler: Handler? = null
+
     private var mediaProjection: MediaProjection? = null
     private var virtualDisplay: VirtualDisplay? = null
     private var mediaRecorder: MediaRecorder? = null
     private var outputUri: Uri? = null
     private var outputPfd: ParcelFileDescriptor? = null
     private var recordingStartedAtMs: Long = 0L
+    @Volatile
+    private var isStopping = false
 
     private val projectionCallback = object : MediaProjection.Callback() {
         override fun onStop() {
-            stopRecordingAndFinish(deleteIfEmpty = false)
+            scheduleStop(deleteIfEmpty = false)
         }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        workerThread = HandlerThread("RecorderWorker").apply { start() }
+        workerHandler = Handler(workerThread!!.looper)
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -63,12 +76,13 @@ class ScreenRecordService : Service() {
                     stopSelf()
                     return START_NOT_STICKY
                 }
+                isStopping = false
                 startForegroundMinimal()
-                startRecording(resultCode, resultData)
+                workerHandler?.post { startRecordingOnWorker(resultCode, resultData) }
             }
 
             ACTION_STOP -> {
-                stopRecordingAndFinish(deleteIfEmpty = false)
+                scheduleStop(deleteIfEmpty = false)
             }
 
             else -> {
@@ -101,27 +115,33 @@ class ScreenRecordService : Service() {
         }
         manager.createNotificationChannel(channel)
 
-        val stopIntent = Intent(this, ScreenRecordService::class.java).apply {
-            action = ACTION_STOP
+        // Stop button opens BAL-exempt StopAndPreviewActivity directly so the
+        // One UI floating preview bar always appears after stopping.
+        val stopActivityIntent = Intent(this, StopAndPreviewActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
         }
-        val stopPendingIntent = PendingIntent.getService(
+        val stopPendingIntent = PendingIntent.getActivity(
             this,
             0,
-            stopIntent,
+            stopActivityIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val compactView = RemoteViews(packageName, R.layout.notification_recording).apply {
+            setChronometer(R.id.notif_timer, SystemClock.elapsedRealtime(), null, true)
+            setOnClickPendingIntent(R.id.notif_stop_btn, stopPendingIntent)
+        }
+
         val notification: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_tile_record)
-            .setContentTitle(getString(R.string.notif_title))
-            .setContentText(getString(R.string.notif_text))
             .setOngoing(true)
             .setSilent(true)
-            .setUsesChronometer(true)
-            .setWhen(System.currentTimeMillis())
+            .setOnlyAlertOnce(true)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
-            .addAction(R.drawable.ic_tile_stop, getString(R.string.notif_action_stop), stopPendingIntent)
+            .setStyle(NotificationCompat.DecoratedCustomViewStyle())
+            .setCustomContentView(compactView)
+            .setCustomBigContentView(compactView)
             .build()
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -135,21 +155,21 @@ class ScreenRecordService : Service() {
         }
     }
 
-    private fun startRecording(resultCode: Int, resultData: Intent) {
+    private fun startRecordingOnWorker(resultCode: Int, resultData: Intent) {
         try {
             val mpManager = getSystemService(MediaProjectionManager::class.java)
             val projection = mpManager.getMediaProjection(resultCode, resultData)
             if (projection == null) {
                 Log.e(TAG, "getMediaProjection returned null")
-                stopRecordingAndFinish(deleteIfEmpty = true)
+                stopRecordingOnWorker(deleteIfEmpty = true)
                 return
             }
             mediaProjection = projection
-            projection.registerCallback(projectionCallback, Handler(Looper.getMainLooper()))
+            projection.registerCallback(projectionCallback, workerHandler)
 
             val (width, height, density) = resolveCaptureGeometry()
             val fps = RecorderSettings.getFps(this)
-            val bitrate = RecorderSettings.getBitrateMbps(this) * 1_000_000
+            val bitrate = RecorderSettings.getBitrateBps(this)
             val wantMic = RecorderSettings.getAudioMode(this) == AudioMode.MIC &&
                 ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
                 PackageManager.PERMISSION_GRANTED
@@ -157,7 +177,7 @@ class ScreenRecordService : Service() {
             val uri = createPendingVideoEntry()
             if (uri == null) {
                 Log.e(TAG, "Failed to create MediaStore video entry")
-                stopRecordingAndFinish(deleteIfEmpty = true)
+                stopRecordingOnWorker(deleteIfEmpty = true)
                 return
             }
             outputUri = uri
@@ -165,7 +185,7 @@ class ScreenRecordService : Service() {
             val pfd = contentResolver.openFileDescriptor(uri, "rw")
             if (pfd == null) {
                 Log.e(TAG, "Failed to open MediaStore file descriptor")
-                stopRecordingAndFinish(deleteIfEmpty = true)
+                stopRecordingOnWorker(deleteIfEmpty = true)
                 return
             }
             outputPfd = pfd
@@ -191,7 +211,7 @@ class ScreenRecordService : Service() {
                 if (wantMic) {
                     setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
                     setAudioSamplingRate(44100)
-                    setAudioEncodingBitRate(128_000)
+                    setAudioEncodingBitRate(96_000)
                 }
                 prepare()
             }
@@ -205,17 +225,17 @@ class ScreenRecordService : Service() {
                 DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
                 recorder.surface,
                 null,
-                null
+                workerHandler
             )
 
             recorder.start()
             recordingStartedAtMs = System.currentTimeMillis()
             RecorderState.update(true)
             requestTileRefresh()
-            Log.i(TAG, "Recording started: ${width}x${height} @ ${fps}fps, mic=$wantMic")
+            Log.i(TAG, "Recording started: ${width}x${height} @ ${fps}fps, ${bitrate / 1000}kbps, mic=$wantMic")
         } catch (t: Throwable) {
             Log.e(TAG, "Failed to start recording", t)
-            stopRecordingAndFinish(deleteIfEmpty = true)
+            stopRecordingOnWorker(deleteIfEmpty = true)
         }
     }
 
@@ -249,9 +269,10 @@ class ScreenRecordService : Service() {
             1f
         }
 
-        val evenWidth = ((rawWidth * scale).toInt() and 1.inv()).coerceAtLeast(240)
-        val evenHeight = ((rawHeight * scale).toInt() and 1.inv()).coerceAtLeast(240)
-        return Triple(evenWidth, evenHeight, density)
+        // Align to multiples of 16 so MediaTek hardware H.264 encoders stay on zero-copy fast path
+        val alignedWidth = ((rawWidth * scale).toInt() and 15.inv()).coerceAtLeast(256)
+        val alignedHeight = ((rawHeight * scale).toInt() and 15.inv()).coerceAtLeast(256)
+        return Triple(alignedWidth, alignedHeight, density)
     }
 
     private fun createPendingVideoEntry(): Uri? {
@@ -266,24 +287,33 @@ class ScreenRecordService : Service() {
         return contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
     }
 
-    private fun finalizeVideoEntry(uri: Uri, delete: Boolean) {
-        try {
+    private fun finalizeVideoEntry(uri: Uri, delete: Boolean): Uri? {
+        return try {
             if (delete) {
                 contentResolver.delete(uri, null, null)
                 Log.i(TAG, "Deleted incomplete recording entry")
+                null
             } else {
                 val values = ContentValues().apply {
                     put(MediaStore.Video.Media.IS_PENDING, 0)
                 }
                 contentResolver.update(uri, values, null, null)
                 Log.i(TAG, "Saved recording to gallery: $uri")
+                uri
             }
         } catch (t: Throwable) {
             Log.e(TAG, "Failed to finalize MediaStore entry", t)
+            null
         }
     }
 
-    private fun stopRecordingAndFinish(deleteIfEmpty: Boolean) {
+    private fun scheduleStop(deleteIfEmpty: Boolean) {
+        if (isStopping) return
+        isStopping = true
+        workerHandler?.post { stopRecordingOnWorker(deleteIfEmpty) }
+    }
+
+    private fun stopRecordingOnWorker(deleteIfEmpty: Boolean) {
         val wasRecording = RecorderState.isRecording
         RecorderState.update(false)
         requestTileRefresh()
@@ -325,28 +355,15 @@ class ScreenRecordService : Service() {
             outputPfd = null
         }
 
+        var savedUri: Uri? = null
         outputUri?.let { uri ->
-            finalizeVideoEntry(uri, delete = shouldDelete)
-            if (!shouldDelete) {
-                launchPostRecordingPreview(uri)
-            }
+            savedUri = finalizeVideoEntry(uri, delete = shouldDelete)
             outputUri = null
         }
 
+        RecorderState.notifySaved(savedUri)
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
-    }
-
-    private fun launchPostRecordingPreview(uri: Uri) {
-        runCatching {
-            val previewIntent = Intent(this, RecordingPreviewActivity::class.java).apply {
-                putExtra(RecordingPreviewActivity.EXTRA_VIDEO_URI, uri)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
-            }
-            startActivity(previewIntent)
-        }.onFailure { t ->
-            Log.w(TAG, "Unable to open post-recording preview: ${t.message}")
-        }
     }
 
     private fun requestTileRefresh() {
@@ -360,14 +377,17 @@ class ScreenRecordService : Service() {
 
     override fun onDestroy() {
         if (RecorderState.isRecording || mediaRecorder != null || mediaProjection != null) {
-            stopRecordingAndFinish(deleteIfEmpty = false)
+            stopRecordingOnWorker(deleteIfEmpty = false)
         }
+        workerThread?.quitSafely()
+        workerThread = null
+        workerHandler = null
         super.onDestroy()
     }
 
     companion object {
         private const val TAG = "ScreenRecordService"
-        private const val CHANNEL_ID = "screen_record_channel_v2"
+        private const val CHANNEL_ID = "screen_record_channel_v3"
         private const val NOTIFICATION_ID = 1001
 
         const val ACTION_START = "com.japheth.screenrecorder.ACTION_START"
@@ -383,4 +403,3 @@ class ScreenRecordService : Service() {
         }
     }
 }
-
