@@ -366,3 +366,4 @@ class ScreenRecordService : Service() {
         }
     }
 }
+
