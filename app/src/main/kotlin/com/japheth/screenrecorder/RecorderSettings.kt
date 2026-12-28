@@ -7,11 +7,11 @@ enum class AudioMode(val label: String) {
     MIC("Microphone"),
 }
 
-enum class ResolutionPreset(val label: String, val shortSidePx: Int) {
-    NATIVE("Native", 0),
-    P1080("1080p", 1080),
-    P720("720p", 720),
-    P480("480p", 480),
+enum class ResolutionPreset(val label: String, val shortSidePx: Int, val bitrateBps: Int) {
+    NATIVE("Native", 0, 4_000_000),
+    P1080("1080p", 1080, 6_000_000),
+    P720("720p", 720, 4_000_000),
+    P480("480p", 480, 2_500_000),
 }
 
 object RecorderSettings {
@@ -19,7 +19,6 @@ object RecorderSettings {
     private const val KEY_AUDIO_MODE = "audio_mode"
     private const val KEY_RESOLUTION = "resolution_preset"
     private const val KEY_FPS = "fps"
-    private const val KEY_BITRATE_MBPS = "bitrate_mbps"
 
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -51,10 +50,9 @@ object RecorderSettings {
         prefs(context).edit().putInt(KEY_FPS, safe).apply()
     }
 
-    fun getBitrateMbps(context: Context): Int = prefs(context).getInt(KEY_BITRATE_MBPS, 8)
-
-    fun setBitrateMbps(context: Context, mbps: Int) {
-        prefs(context).edit().putInt(KEY_BITRATE_MBPS, mbps.coerceIn(4, 20)).apply()
+    fun getBitrateBps(context: Context): Int {
+        val preset = getResolution(context)
+        val fps = getFps(context)
+        return if (fps >= 60) (preset.bitrateBps * 1.25f).toInt() else preset.bitrateBps
     }
 }
-
