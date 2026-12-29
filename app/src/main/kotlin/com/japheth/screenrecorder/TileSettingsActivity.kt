@@ -32,7 +32,7 @@ class TileSettingsActivity : Activity() {
     private var statusLabel: TextView? = null
     private val audioChecks = mutableMapOf<AudioMode, ImageView>()
     private val resolutionChecks = mutableMapOf<ResolutionPreset, ImageView>()
-    private val fpsChecks = mutableMapOf<Int, ImageView>()
+    private var pendingAudioMode: AudioMode? = null
 
     private val stateListener: (Boolean) -> Unit = { recording ->
         runOnUiThread { updateToggleUi(recording) }
@@ -69,8 +69,10 @@ class TileSettingsActivity : Activity() {
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == REQUEST_RECORD_AUDIO) {
+            val target = pendingAudioMode ?: AudioMode.MIC
+            pendingAudioMode = null
             if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
-                RecorderSettings.setAudioMode(this, AudioMode.MIC)
+                RecorderSettings.setAudioMode(this, target)
             } else {
                 RecorderSettings.setAudioMode(this, AudioMode.NONE)
             }
@@ -142,10 +144,11 @@ class TileSettingsActivity : Activity() {
         card.addView(buildSectionHeader("Audio"))
         for (mode in AudioMode.entries) {
             card.addView(buildOptionRow(mode.label, onClick = {
-                if (mode == AudioMode.MIC &&
+                if (mode.requiresRecordPermission &&
                     ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) !=
                     PackageManager.PERMISSION_GRANTED
                 ) {
+                    pendingAudioMode = mode
                     requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQUEST_RECORD_AUDIO)
                 } else {
                     RecorderSettings.setAudioMode(this, mode)
