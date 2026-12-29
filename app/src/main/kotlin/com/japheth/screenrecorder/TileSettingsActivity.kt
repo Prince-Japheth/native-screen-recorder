@@ -32,6 +32,7 @@ class TileSettingsActivity : Activity() {
     private var statusLabel: TextView? = null
     private val audioChecks = mutableMapOf<AudioMode, ImageView>()
     private val resolutionChecks = mutableMapOf<ResolutionPreset, ImageView>()
+    private val fpsChecks = mutableMapOf<Int, ImageView>()
     private var pendingAudioMode: AudioMode? = null
 
     private val stateListener: (Boolean) -> Unit = { recording ->
