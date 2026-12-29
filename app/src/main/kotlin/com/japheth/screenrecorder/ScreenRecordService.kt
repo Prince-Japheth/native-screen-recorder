@@ -46,6 +46,7 @@ class ScreenRecordService : Service() {
     private var mediaProjection: MediaProjection? = null
     private var virtualDisplay: VirtualDisplay? = null
     private var mediaRecorder: MediaRecorder? = null
+    private var internalAudioRecorder: InternalAudioRecorder? = null
     private var outputUri: Uri? = null
     private var outputPfd: ParcelFileDescriptor? = null
     private var recordingStartedAtMs: Long = 0L
@@ -145,13 +146,15 @@ class ScreenRecordService : Service() {
             .setCustomBigContentView(compactView)
             .build()
 
-        val wantMic = RecorderSettings.getAudioMode(this) == AudioMode.MIC &&
+        val audioMode = RecorderSettings.getAudioMode(this)
+        val hasRecordPermission =
             ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
-            PackageManager.PERMISSION_GRANTED
+                PackageManager.PERMISSION_GRANTED
+        val needsMicFgs = audioMode != AudioMode.NONE && hasRecordPermission
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             var fgsType = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
-            if (wantMic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            if (needsMicFgs && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 fgsType = fgsType or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
             }
             startForeground(NOTIFICATION_ID, notification, fgsType)
@@ -175,9 +178,10 @@ class ScreenRecordService : Service() {
             val (width, height, density) = resolveCaptureGeometry()
             val fps = RecorderSettings.getFps(this)
             val bitrate = RecorderSettings.getBitrateBps(this)
-            val wantMic = RecorderSettings.getAudioMode(this) == AudioMode.MIC &&
+            val audioMode = RecorderSettings.getAudioMode(this)
+            val hasRecordPermission =
                 ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
-                PackageManager.PERMISSION_GRANTED
+                    PackageManager.PERMISSION_GRANTED
 
             val uri = createPendingVideoEntry()
             if (uri == null) {
@@ -194,6 +198,39 @@ class ScreenRecordService : Service() {
                 return
             }
             outputPfd = pfd
+
+            val useInternalAudio =
+                (audioMode == AudioMode.INTERNAL || audioMode == AudioMode.BOTH) &&
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                    hasRecordPermission
+
+            if (useInternalAudio) {
+                val worker = workerHandler ?: run {
+                    stopRecordingOnWorker(deleteIfEmpty = true)
+                    return
+                }
+                val dual = audioMode == AudioMode.BOTH
+                val iar = InternalAudioRecorder(
+                    projection = projection,
+                    fd = pfd.fileDescriptor,
+                    width = width,
+                    height = height,
+                    densityDpi = density,
+                    fps = fps,
+                    videoBitrateBps = bitrate,
+                    includeMic = dual,
+                    workerHandler = worker,
+                )
+                internalAudioRecorder = iar
+                iar.start()
+                recordingStartedAtMs = System.currentTimeMillis()
+                RecorderState.update(true)
+                requestTileRefresh()
+                Log.i(TAG, "Recording started (internal audio): ${width}x${height} @ ${fps}fps, mode=$audioMode")
+                return
+            }
+
+            val wantMic = audioMode == AudioMode.MIC && hasRecordPermission
 
             val recorder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 MediaRecorder(this)
@@ -325,6 +362,13 @@ class ScreenRecordService : Service() {
         requestTileRefresh()
 
         var shouldDelete = deleteIfEmpty
+        val iar = internalAudioRecorder
+        internalAudioRecorder = null
+        if (iar != null) {
+            val hadData = runCatching { iar.stop() }.getOrDefault(false)
+            if (!hadData) shouldDelete = true
+        }
+
         val recorder = mediaRecorder
         mediaRecorder = null
         if (recorder != null) {
