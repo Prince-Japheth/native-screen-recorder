@@ -231,7 +231,8 @@ class InternalAudioRecorder(
     private fun drainVideoLoop() {
         val encoder = videoEncoder ?: return
         val info = MediaCodec.BufferInfo()
-        var lastPtsUs = 0L
+        var firstVideoPtsUs = -1L
+        var lastPtsUs = -1L
 
         while (true) {
             val outIndex = try {
@@ -259,10 +260,17 @@ class InternalAudioRecorder(
                     if (outBuf != null && info.size > 0 &&
                         (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0
                     ) {
-                        if (info.presentationTimeUs <= lastPtsUs) {
-                            info.presentationTimeUs = lastPtsUs + 1L
+                        // Rebase hardware Surface CLOCK_MONOTONIC timestamps to 0 so video and audio stay in sync
+                        val rawPts = info.presentationTimeUs
+                        if (firstVideoPtsUs < 0L) {
+                            firstVideoPtsUs = rawPts
                         }
-                        lastPtsUs = info.presentationTimeUs
+                        var normalizedPts = (rawPts - firstVideoPtsUs).coerceAtLeast(0L)
+                        if (lastPtsUs >= 0L && normalizedPts <= lastPtsUs) {
+                            normalizedPts = lastPtsUs + 1L
+                        }
+                        info.presentationTimeUs = normalizedPts
+                        lastPtsUs = normalizedPts
                         writeSample(videoTrackIndex, outBuf, info)
                     }
                     val eos = (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0
@@ -335,7 +343,8 @@ class InternalAudioRecorder(
     private fun drainAudioLoop() {
         val encoder = audioEncoder ?: return
         val info = MediaCodec.BufferInfo()
-        var lastPtsUs = 0L
+        var firstAudioPtsUs = -1L
+        var lastPtsUs = -1L
 
         while (true) {
             val outIndex = try {
@@ -363,10 +372,16 @@ class InternalAudioRecorder(
                     if (outBuf != null && info.size > 0 &&
                         (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0
                     ) {
-                        if (info.presentationTimeUs <= lastPtsUs) {
-                            info.presentationTimeUs = lastPtsUs + 1L
+                        val rawPts = info.presentationTimeUs
+                        if (firstAudioPtsUs < 0L) {
+                            firstAudioPtsUs = rawPts
                         }
-                        lastPtsUs = info.presentationTimeUs
+                        var normalizedPts = (rawPts - firstAudioPtsUs).coerceAtLeast(0L)
+                        if (lastPtsUs >= 0L && normalizedPts <= lastPtsUs) {
+                            normalizedPts = lastPtsUs + 1L
+                        }
+                        info.presentationTimeUs = normalizedPts
+                        lastPtsUs = normalizedPts
                         writeSample(audioTrackIndex, outBuf, info)
                     }
                     val eos = (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0
