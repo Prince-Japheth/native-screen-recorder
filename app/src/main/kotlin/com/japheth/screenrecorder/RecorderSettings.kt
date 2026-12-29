@@ -2,9 +2,11 @@ package com.japheth.screenrecorder
 
 import android.content.Context
 
-enum class AudioMode(val label: String) {
-    NONE("No audio"),
-    MIC("Microphone"),
+enum class AudioMode(val label: String, val requiresRecordPermission: Boolean) {
+    NONE("No audio", false),
+    INTERNAL("Device audio", true),
+    MIC("Microphone", true),
+    BOTH("Device audio & mic", true),
 }
 
 enum class ResolutionPreset(val label: String, val shortSidePx: Int, val bitrateBps: Int) {
