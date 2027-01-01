@@ -19,3 +19,12 @@ adb shell cmd statusbar add-tile com.japheth.screenrecorder/.ScreenRecordTileSer
 
 `scripts/auto_git_sync.py` watches the repo and automatically commits and pushes each file change individually (with secret scanning) to `origin/main`.
 
+## License & All Rights Reserved
+
+**Copyright © 2026 Japheth Jerry ([Prince-Japheth](https://github.com/Prince-Japheth)). All Rights Reserved.**
+
+> Required Notice: Copyright (c) 2026 Japheth Jerry (https://github.com/Prince-Japheth). All Rights Reserved.
+
+This software is licensed for **noncommercial use only** under the [PolyForm Noncommercial License 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0). See [LICENSE](./LICENSE) for the full terms.
+
+All commercial rights are expressly reserved by the copyright holder. For commercial licensing inquiries, contact [princejaphethjj@gmail.com](mailto:princejaphethjj@gmail.com).
