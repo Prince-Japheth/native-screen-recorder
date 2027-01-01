@@ -1,0 +1,98 @@
+<!DOCTYPE html><meta charset="utf-8">
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{background:transparent;overflow:hidden;font-family:"Helvetica Neue",sans-serif;-webkit-font-smoothing:antialiased}
+.frame{position:absolute;inset:0;overflow:hidden;display:none}
+body[data-f=feature] #feature,body[data-f=icon] #icon,body[data-f=fg] #icon{display:block}
+
+/* feature graphic */
+#feature{width:1024px;height:500px;background:radial-gradient(900px 620px at 78% 18%,#fbf8f4 0,#ece6de 48%,#d6cdc2 100%)}
+.copy{position:absolute;left:64px;top:150px;color:#1b1917;z-index:5}
+.copy h1{font-size:66px;line-height:.98;letter-spacing:-.045em;font-weight:700}
+.copy p{margin-top:22px;font-size:23px;letter-spacing:-.012em;color:#6a625a}
+.stage{position:absolute;left:735px;top:265px;width:0;height:0;perspective:2200px}
+.world{position:absolute;transform-style:preserve-3d;transform:rotateX(48deg) rotateZ(-30deg)}
+.ph{position:absolute;left:-185px;top:-250px;width:370px;height:760px;border-radius:62px}
+.contact{background:#3a2d22;filter:blur(26px);opacity:.5;transform:translate3d(-34px,44px,-2px)}
+.ambient{background:#5b4838;filter:blur(70px);opacity:.38;transform:translate3d(-90px,110px,-3px)}
+.screen{overflow:hidden;background:#0c0c0e;border:3px solid #55565b}
+.glass{position:absolute;inset:9px;border-radius:48px;overflow:hidden;background:linear-gradient(160deg,#35312f 0,#1d1b1c 50%,#121214 100%)}
+.glass:after{content:"";position:absolute;inset:0;background:linear-gradient(118deg,rgba(255,255,255,.12) 0,transparent 55%)}
+.time{position:absolute;left:28px;top:30px;color:#fff;font-size:34px;font-weight:500;letter-spacing:-.03em}
+.date{position:absolute;right:28px;top:45px;color:#a7a19c;font-size:14px}
+.cam{position:absolute;left:50%;top:14px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:#000;box-shadow:inset 0 0 0 2px #1d2026,inset 2px -2px 3px #33435c}
+.t{position:absolute;width:92px;height:92px;border-radius:30px;background:#454040;box-shadow:inset 0 1px 0 rgba(255,255,255,.12)}
+.t.on{background:#efe9e2}
+.t svg{position:absolute;inset:27px;width:38px;height:38px;fill:none;stroke:#d8d2cc;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.t.on svg{stroke:#26221f}
+.slot{background:#100f10;box-shadow:inset 0 5px 12px #000,inset 0 -1px 0 rgba(255,255,255,.12)}
+.bar{position:absolute;left:20px;right:20px;height:54px;border-radius:27px;background:#454040;overflow:hidden}
+.bar i{position:absolute;inset:0 38% 0 0;background:#efe9e2;border-radius:27px}
+.key{position:absolute;width:150px;height:150px;border-radius:47px}
+
+/* icon */
+#icon{width:512px;height:512px;background:radial-gradient(520px 480px at 50% 16%,#fdfbf8 0,#efe9e1 52%,#d9d0c5 100%)}
+body[data-f=fg] #icon{background:none}
+.k{position:absolute;left:111px;width:290px;height:290px;border-radius:92px}
+.k.sh1{top:166px;background:#6b2a1c;filter:blur(34px);opacity:.42}
+.k.sh2{top:140px;background:#3c150d;filter:blur(11px);opacity:.42}
+.k.side{top:122px;background:linear-gradient(90deg,#8f1710 0,#c22619 16%,#b32016 50%,#c22619 84%,#8f1710 100%)}
+.face{background:linear-gradient(168deg,#ff6a50 0,#f2402c 42%,#dd2a1b 100%);box-shadow:inset 0 3px 2px rgba(255,255,255,.5),inset 0 -3px 5px rgba(120,10,0,.35),inset 0 0 0 1px rgba(255,255,255,.1)}
+.k.face{top:96px}
+.k.face svg,.key.face svg{position:absolute;left:16%;top:16%;width:68%;height:68%;filter:drop-shadow(0 3px 3px rgba(110,10,0,.35))}
+
+/* phone screenshots */
+.s{display:none;position:absolute;inset:0;width:1080px;height:1920px;overflow:hidden;color:#1b1917;background:radial-gradient(1300px 1200px at 70% 10%,#fbf8f4 0,#ece6de 50%,#d6cdc2 100%)}
+.s.dark{color:#f6f1ea;background:radial-gradient(1200px 1100px at 30% 0,#3a3532 0,#211e1d 55%,#151313 100%)}
+.s.red{color:#fff;background:radial-gradient(1300px 1200px at 70% 0,#ff6a50 0,#e23323 48%,#b31d12 100%)}
+.s h2{position:absolute;left:84px;right:60px;top:112px;font-size:112px;line-height:.98;letter-spacing:-.048em;font-weight:700}
+.s.low h2{top:auto;bottom:116px}
+.dev{position:absolute;left:50%;width:calc(var(--w) + 36px);margin-left:calc(var(--w)/-2 - 18px);padding:18px;border-radius:calc(var(--w)*.075 + 18px);background:linear-gradient(135deg,#8b8c91 0,#3c3d41 14%,#2a2b2e 50%,#4a4b50 88%,#8b8c91 100%);box-shadow:0 0 0 2px #1a1a1c,0 60px 90px -20px rgba(40,20,10,.5),0 20px 34px rgba(40,20,10,.28)}
+.dev:before{content:"";position:absolute;inset:7px;border-radius:calc(var(--w)*.075 + 11px);background:#08080a}
+.dev img{position:relative;display:block;width:var(--w);border-radius:calc(var(--w)*.075)}
+.float{position:absolute;width:250px;height:250px}
+.float .k{left:0;width:250px;height:250px;border-radius:79px}
+.float .side{top:24px}.float .face{top:0}
+.float .sh1{top:64px;background:#3a0d06;filter:blur(36px);opacity:.6}.float .sh2{top:40px;background:#250803;filter:blur(12px);opacity:.5}
+</style>
+<svg width="0" height="0" style="position:absolute"><defs>
+<linearGradient id="w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#ffe9e3"/></linearGradient>
+<symbol id="cam" viewBox="0 0 100 100"><path fill="url(#w)" fill-rule="evenodd" d="M24 20H50C64 20 70 26 70 40V60C70 74 64 80 50 80H24C10 80 4 74 4 60V40C4 26 10 20 24 20ZM50 31A10.5 10.5 0 1 0 50 52A10.5 10.5 0 1 0 50 31Z"/><path fill="url(#w)" d="M76 41.5 88 32.8C93 29.2 97 31.4 97 37.4V62.6C97 68.6 93 70.8 88 67.2L76 58.5Z"/></symbol>
+</defs></svg>
+
+<div class="frame" id="feature">
+  <div class="copy"><h1>Record your<br>screen from<br>one tile.</h1><p>No app icon. No floating bubble.</p></div>
+  <div class="stage"><div class="world" id="world"></div></div>
+</div>
+<div class="frame" id="icon"><div class="k sh1"></div><div class="k sh2"></div><div class="k side"></div><div class="k face"><svg><use href="#cam"/></svg></div></div>
+
+<div class="s " id="s1"><h2>One tile<br>starts and stops<br>your recording.</h2><div class="dev" style="--w:820px;top:560px"><img src="raw/qs-on.png"></div><div class="float" style="left:770px;top:1500px;transform:rotate(-8deg)"><div class="k sh1"></div><div class="k sh2"></div><div class="k side"></div><div class="k face"><svg><use href="#cam"/></svg></div></div></div>
+<div class="s dark" id="s2"><h2>Add it once.<br>It takes one tap.</h2><div class="dev" style="--w:820px;top:440px"><img src="raw/add.png"></div></div>
+<div class="s red" id="s3"><h2>Choose sound,<br>size and speed.</h2><div class="dev" style="--w:600px;top:420px"><img src="raw/settings.png"></div></div>
+<div class="s " id="s4"><h2>Always know<br>when it’s on.</h2><div class="dev" style="--w:820px;top:440px"><img src="raw/notif.png"></div></div>
+<div class="s dark low" id="s5"><h2>Share it the<br>second you stop.</h2><div class="dev" style="--w:820px;bottom:440px"><img src="raw/preview.png"></div></div>
+
+<script>
+const f=document.body.dataset.f=new URLSearchParams(location.search).get('f')||'feature';
+if(/^s\d$/.test(f))document.getElementById(f).style.display='block';
+const I={
+wifi:'<path d="M2.5 9a14 14 0 0 1 19 0M5.8 12.6a9 9 0 0 1 12.4 0M9 16.1a4.4 4.4 0 0 1 6 0"/><circle cx="12" cy="19.3" r=".6"/>',
+bt:'<path d="M7 7.5 17 16.5 12 21V3L17 7.5 7 16.5"/>',
+moon:'<path d="M20 14.5A8.5 8.5 0 1 1 9.5 4 6.8 6.8 0 0 0 20 14.5Z"/>',
+torch:'<path d="M7 3h10v4l-2.5 4V21h-5V11L7 7ZM7 7h10M12 13.5v2"/>',
+rot:'<path d="M20 12a8 8 0 1 1-2.6-5.9M20 3v4.5h-4.5"/>',
+bell:'<path d="M6 10a6 6 0 0 1 12 0c0 5 2 6 2 7H4c0-1 2-2 2-7ZM10 20.5h4"/>',
+loc:'<path d="M12 21.5S5 15 5 9.8a7 7 0 0 1 14 0C19 15 12 21.5 12 21.5Z"/><circle cx="12" cy="9.8" r="2.4"/>',
+bat:'<rect x="3" y="7.5" width="15.500" height="9" rx="2.500"/><path d="M21.500 11v2M6.500 10.500v3"/>'};
+const w=document.getElementById('world');
+const add=(c,st,h='')=>{const d=document.createElement('div');d.className=c;d.style.cssText=st;d.innerHTML=h;w.append(d);return d};
+add('ph ambient','');add('ph contact','');
+for(let z=0;z<24;z++){const e=z<3||z>20;add('ph',`transform:translateZ(${z}px);background:${e?'#77787d':z%24==12?'#3b3c40':'#47484c'}`)}
+let tiles='',n=0;const names=['wifi','bt','moon','torch',null,'rot','bell','loc','bat'],on=[0,1,5];
+for(let r=0;r<3;r++)for(let c=0;c<3;c++){const k=names[n];tiles+=`<div class="t ${k?'':'slot'} ${on.includes(n)?'on':''}" style="left:${20+c*110}px;top:${104+r*110}px">${k?`<svg viewBox="0 0 24 24">${I[k]}</svg>`:''}</div>`;n++}
+add('ph screen','transform:translateZ(24px)',`<div class="glass"><div class="time">9:41</div><div class="date">Fri 1 Jan</div><div class="cam"></div>${tiles}<div class="bar" style="top:446px"><i></i></div><div class="bar" style="top:514px"><i style="right:62%"></i></div><div class="key" style="left:76px;top:182px;background:#ff3a22;filter:blur(30px);opacity:.3"></div><div class="key" style="left:80px;top:186px;background:#000;filter:blur(17px);opacity:.6"></div></div>`);
+// floating key above the empty slot
+const kx=-75,ky=-10-75-3,H=74;
+for(let z=0;z<30;z++){const t=z/29;add('key',`left:${kx}px;top:${ky}px;transform:translateZ(${H+z}px);background:linear-gradient(60deg,rgb(${120+t*40},${16+t*10},${10+t*8}),rgb(${178+t*34},${30+t*14},${20+t*10}))`)}
+add('key face',`left:${kx}px;top:${ky}px;transform:translateZ(${H+30}px)`,'<svg><use href="#cam"/></svg>');
+</script>
