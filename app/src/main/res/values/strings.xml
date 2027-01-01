@@ -8,6 +8,9 @@
     <string name="notif_title">Recording screen</string>
     <string name="notif_text">Tap tile or Stop to save</string>
     <string name="notif_action_stop">Stop</string>
+    <string name="add_tile_already">The Screen record tile is already in Quick Settings. Tap it to start recording.</string>
+    <string name="add_tile_manual">Open Quick Settings, tap Edit, then add Screen record.</string>
+    <string name="settings_privacy">Privacy policy</string>
     <string name="settings_done">Done</string>
 </resources>
 

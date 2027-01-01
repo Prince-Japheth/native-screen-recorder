@@ -23,6 +23,8 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.Toast
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import java.util.concurrent.Executors
 
 /**
@@ -82,6 +84,17 @@ class RecordingPreviewActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.BOTTOM
             setPadding(dp(16), dp(16), dp(16), dp(26))
+            // Edge-to-edge is enforced from API 35: keep the bar above the navigation buttons
+            ViewCompat.setOnApplyWindowInsetsListener(this) { view, insets ->
+                val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+                view.setPadding(
+                    dp(16) + bars.left,
+                    dp(16) + bars.top,
+                    dp(16) + bars.right,
+                    maxOf(dp(26), bars.bottom + dp(12))
+                )
+                insets
+            }
         }
 
         // Wrap-content rounded thumbnail preview preserving full video aspect ratio
@@ -188,24 +201,26 @@ class RecordingPreviewActivity : Activity() {
 
     private fun loadThumbnailAsync(uri: Uri, target: ImageView) {
         thumbExecutor.execute {
-            val bitmap: Bitmap? = try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    contentResolver.loadThumbnail(uri, Size(360, 800), null)
-                } else {
-                    val retriever = MediaMetadataRetriever()
-                    try {
-                        retriever.setDataSource(this, uri)
-                        retriever.getFrameAtTime(0)
-                    } finally {
-                        retriever.release()
-                    }
-                }
-            } catch (_: Throwable) {
-                null
-            }
+            val bitmap: Bitmap? = frameAfterStart(uri)
+                ?: runCatching { contentResolver.loadThumbnail(uri, Size(360, 800), null) }.getOrNull()
             if (bitmap != null && !isFinishing) {
                 runOnUiThread { target.setImageBitmap(bitmap) }
             }
+        }
+    }
+
+    // The first frame still shows the system capture prompt closing, so look slightly later.
+    private fun frameAfterStart(uri: Uri): Bitmap? {
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(this, uri)
+            retriever.getScaledFrameAtTime(
+                THUMBNAIL_TIME_US, MediaMetadataRetriever.OPTION_CLOSEST, 360, 800
+            )
+        } catch (_: Exception) {
+            null
+        } finally {
+            retriever.release()
         }
     }
 
@@ -291,6 +306,7 @@ class RecordingPreviewActivity : Activity() {
     }
 
     companion object {
+        private const val THUMBNAIL_TIME_US = 500_000L
         const val EXTRA_VIDEO_URI = "video_uri"
         private const val AUTO_DISMISS_MS = 5500L
     }

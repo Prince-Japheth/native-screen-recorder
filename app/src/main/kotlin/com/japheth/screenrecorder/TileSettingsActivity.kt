@@ -2,11 +2,13 @@ package com.japheth.screenrecorder
 
 import android.Manifest
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.util.TypedValue
@@ -19,6 +21,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import androidx.core.content.ContextCompat
 
 /**
@@ -183,6 +186,11 @@ class TileSettingsActivity : Activity() {
             }) { check -> fpsChecks[fps] = check })
         }
 
+        card.addView(buildDivider())
+
+        // Google Play requires the privacy policy to be reachable from inside the app
+        card.addView(buildOptionRow(getString(R.string.settings_privacy), onClick = { openPrivacyPolicy() }) {})
+
         // Bottom Done button (matches Torch / Do Not Disturb screenshots)
         val doneBtn = TextView(this).apply {
             text = getString(R.string.settings_done)
@@ -221,6 +229,14 @@ class TileSettingsActivity : Activity() {
             )
         )
         return root
+    }
+
+    private fun openPrivacyPolicy() {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PRIVACY_URL)))
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(this, PRIVACY_URL, Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun buildToggleRow(): View {
@@ -386,5 +402,6 @@ class TileSettingsActivity : Activity() {
 
     companion object {
         private const val REQUEST_RECORD_AUDIO = 5001
+        private const val PRIVACY_URL = "https://alvistech.vercel.app/quick-tile/privacy"
     }
 }
